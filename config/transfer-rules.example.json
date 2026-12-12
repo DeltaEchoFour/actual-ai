@@ -1,0 +1,55 @@
+{
+  "rules": [
+    {
+      "name": "Example: savings to checking at one bank",
+      "outflow": {
+        "accounts": [
+          "My Savings"
+        ],
+        "pattern": "TRANSFER TO .*ACCT 0*(?<to>\\d+)"
+      },
+      "inflow": {
+        "pattern": "TRANSFER FROM .*-0*(?<from>\\d+)"
+      },
+      "codes": {
+        "1": "My Savings",
+        "4": "My Checking"
+      },
+      "maxDays": 2
+    },
+    {
+      "name": "Example: card payment from checking",
+      "outflow": {
+        "accounts": [
+          "My Checking"
+        ],
+        "pattern": "PAYMENT TO CARD"
+      },
+      "inflow": {
+        "accounts": [
+          "My Credit Card"
+        ],
+        "pattern": "PAYMENT RECEIVED"
+      },
+      "maxDays": 3
+    },
+    {
+      "name": "Example: loan payment to an off-budget loan",
+      "outflow": {
+        "accounts": [
+          "My Checking"
+        ],
+        "pattern": "LOAN PAYMENT"
+      },
+      "inflow": {
+        "accounts": [
+          "My Car Loan"
+        ]
+      },
+      "categoryByAccount": {
+        "My Car Loan": "Car Loan"
+      },
+      "maxDays": 2
+    }
+  ]
+}

@@ -33,6 +33,16 @@ function resolveRuleReply(response: UnifiedResponse, rules: RuleEntity[]): Unifi
   return { ...response, categoryId: rule.categoryId || undefined };
 }
 
+function describeSuggestion(newCategory: unknown): string {
+  if (!newCategory || typeof newCategory !== 'object') return '';
+  const { name, groupName } = newCategory as { name?: unknown; groupName?: unknown };
+  const clean = (v: unknown) => (typeof v === 'string' ? v.replace(/[#\n\r]/g, '').trim().slice(0, 60) : '');
+  const category = clean(name);
+  if (!category) return '';
+  const group = clean(groupName);
+  return group ? `${group} › ${category}` : category;
+}
+
 class TransactionProcessor {
   private readonly actualApiService: ActualApiServiceI;
 
@@ -85,10 +95,14 @@ class TransactionProcessor {
       // Without suggestNewCategories a suggested category is never created, so the
       // transaction would stay as it is and be sent to the model again on every run.
       if (response.type === 'new' && !isFeatureEnabled('suggestNewCategories')) {
-        console.log(`Transaction ${transaction.id}: the model suggests a new category, but suggestNewCategories is off`);
+        const suggestion = describeSuggestion(response.newCategory);
+        console.log(`Transaction ${transaction.id}: the model suggests a new category${suggestion ? ` (${suggestion})` : ''}, but suggestNewCategories is off`);
+        // Keep the idea where a person can find it (filter on the miss tag in Actual)
+        // without creating anything: creating categories stays a human decision.
+        const notes = this.tagService.addNotGuessedTag(transaction.notes ?? '');
         await this.actualApiService.updateTransactionNotes(
           transaction.id,
-          this.tagService.addNotGuessedTag(transaction.notes ?? ''),
+          suggestion && !notes.includes('suggest:') ? `${notes} suggest: ${suggestion}` : notes,
         );
         return;
       }

@@ -4,17 +4,25 @@ import {
 import { formatError } from './utils/error-utils';
 import { isFeatureEnabled } from './config';
 
+export interface TransferLinkerRunnerI {
+  run(): Promise<unknown>;
+}
+
 class ActualAiService implements ActualAiServiceI {
   private readonly transactionService: TransactionServiceI;
 
   private readonly actualApiService: ActualApiServiceI;
 
+  private readonly createTransferLinker?: () => TransferLinkerRunnerI;
+
   constructor(
     transactionService: TransactionServiceI,
     actualApiService: ActualApiServiceI,
+    createTransferLinker?: () => TransferLinkerRunnerI,
   ) {
     this.transactionService = transactionService;
     this.actualApiService = actualApiService;
+    this.createTransferLinker = createTransferLinker;
   }
 
   public async classify() {
@@ -33,6 +41,16 @@ class ActualAiService implements ActualAiServiceI {
           'Bank sync failed, continuing with existing transactions:',
           formatError(error),
         );
+      }
+
+      // Link transfers before classifying, so a transfer is never sent to the model
+      // as if it were spending. A broken rules file stops linking, not classifying.
+      if (isFeatureEnabled('linkTransfers') && this.createTransferLinker) {
+        try {
+          await this.createTransferLinker().run();
+        } catch (error) {
+          console.error('Transfer linking failed, continuing with classification:', formatError(error));
+        }
       }
 
       try {

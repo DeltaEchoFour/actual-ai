@@ -1,0 +1,149 @@
+{
+  "rules": [
+    {
+      "name": "DCU transfer between shares",
+      "outflow": {
+        "accounts": ["DCU Savings (1234)", "DCU Checking 4", "DCU Checking 5 (0005)", "DCU Checking 9"],
+        "pattern": "TRANSFER TO MBR \\*+1234 ACCT 0*(?<to>\\d+)"
+      },
+      "inflow": {
+        "pattern": "TRANSFER FROM ACCT \\*+[0-9X]+-0*(?<from>\\d+)"
+      },
+      "codes": {
+        "1": "DCU Savings (1234)",
+        "4": "DCU Checking 4",
+        "5": "DCU Checking 5 (0005)",
+        "9": "DCU Checking 9"
+      },
+      "maxDays": 2
+    },
+    {
+      "name": "DCU loan payment (Visa, Van, Bolt)",
+      "outflow": {
+        "accounts": ["DCU Savings (1234)", "DCU Checking 4", "DCU Checking 5 (0005)", "DCU Checking 9"],
+        "pattern": "TRANSFER - \\*+1234-0*(?<to>14[168]), AMOUNT:-[\\d.,]+,? LOAN PAYMENT"
+      },
+      "inflow": {
+        "pattern": "LOAN PAYMENT-TRANSFER FROM: MEMBERSHIP#+\\*+1234 ACCOUNT#+0*(?<from>\\d+)"
+      },
+      "codes": {
+        "1": "DCU Savings (1234)",
+        "4": "DCU Checking 4",
+        "5": "DCU Checking 5 (0005)",
+        "9": "DCU Checking 9",
+        "141": "DCU Visa (1059)",
+        "146": "Van Loan (8146)",
+        "148": "Bolt Loan (8148)"
+      },
+      "categoryByAccount": {
+        "Van Loan (8146)": "Van Loan",
+        "Bolt Loan (8148)": "Bolt Loan"
+      },
+      "maxDays": 2
+    },
+    {
+      "name": "DCU overdraft sweep from savings",
+      "outflow": {
+        "accounts": ["DCU Savings (1234)"],
+        "pattern": "TRANSFER - \\*+1234-0*(?<to>\\d+), AMOUNT:-[\\d.,]+,? WITHDRAWAL-OVERDRAFT"
+      },
+      "inflow": {
+        "pattern": "TRANSFER - \\*+1234-0*(?<from>\\d+), AMOUNT:[\\d.,]+,? DEPOSIT-OVERDRAFT"
+      },
+      "codes": {
+        "1": "DCU Savings (1234)",
+        "4": "DCU Checking 4",
+        "5": "DCU Checking 5 (0005)",
+        "9": "DCU Checking 9"
+      },
+      "maxDays": 2
+    },
+    {
+      "name": "DCU Visa cash advance to checking",
+      "outflow": {
+        "accounts": ["DCU Visa (1059)"],
+        "pattern": "LOAN ADVANCE-SHARE TRANS TO: \\*+1234-0*(?<to>\\d+)"
+      },
+      "inflow": {
+        "pattern": "LOAN DEP FROM LOAN 0*(?<from>\\d+)"
+      },
+      "codes": {
+        "1": "DCU Savings (1234)",
+        "4": "DCU Checking 4",
+        "5": "DCU Checking 5 (0005)",
+        "9": "DCU Checking 9",
+        "141": "DCU Visa (1059)"
+      },
+      "maxDays": 2
+    },
+    {
+      "name": "Partners transfer between shares",
+      "outflow": {
+        "accounts": ["Partners Savings", "Partners Money Market", "Partners Checking (2644)"],
+        "pattern": "To Share 0*(?<to>\\d+)"
+      },
+      "inflow": {
+        "pattern": "From Share 0*(?<from>\\d+)"
+      },
+      "codes": {
+        "0000": "Partners Savings",
+        "0001": "Partners Money Market",
+        "0002": "Partners Checking (2644)"
+      },
+      "maxDays": 2
+    },
+    {
+      "name": "Partners personal loan payment",
+      "outflow": {
+        "accounts": ["Partners Savings", "Partners Money Market", "Partners Checking (2644)"],
+        "pattern": "To Loan 0*(?<to>\\d+)"
+      },
+      "inflow": {
+        "accounts": ["Partners Personal Loan"],
+        "pattern": "From Share 0*(?<from>\\d+)"
+      },
+      "codes": {
+        "0000": "Partners Savings",
+        "0001": "Partners Money Market",
+        "0002": "Partners Checking (2644)",
+        "0300": "Partners Personal Loan"
+      },
+      "maxDays": 2
+    },
+    {
+      "name": "DCU to Partners ACH",
+      "outflow": {
+        "accounts": ["DCU Savings (1234)", "DCU Checking 4", "DCU Checking 5 (0005)", "DCU Checking 9"],
+        "pattern": "ELECTRONIC WITHDRAWAL.*PARTNERS FCU"
+      },
+      "inflow": {
+        "accounts": ["Partners Savings", "Partners Checking (2644)", "Partners Money Market"],
+        "pattern": "ACH ORIGIN.*DIGITAL FEDERAL"
+      },
+      "maxDays": 4
+    },
+    {
+      "name": "Partners to DCU ACH",
+      "outflow": {
+        "accounts": ["Partners Savings", "Partners Checking (2644)", "Partners Money Market"],
+        "pattern": "ACH ORIGIN.*DIGITAL FEDERAL|Origin Co Digital Federal"
+      },
+      "inflow": {
+        "accounts": ["DCU Savings (1234)", "DCU Checking 4", "DCU Checking 5 (0005)", "DCU Checking 9"],
+        "pattern": "ELECTRONIC DEPOSIT.*PARTNERS FCU|PARTNERS FCU.*ACH ORIGIN|Partners FCU Origin"
+      },
+      "maxDays": 4
+    },
+    {
+      "name": "Partners debit card paying the DCU Visa",
+      "outflow": {
+        "accounts": ["Partners Checking (2644)"],
+        "pattern": "Digital FCU.*Jane Doe"
+      },
+      "inflow": {
+        "accounts": ["DCU Visa (1059)"]
+      },
+      "maxDays": 4
+    }
+  ]
+}

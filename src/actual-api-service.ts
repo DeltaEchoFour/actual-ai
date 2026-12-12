@@ -5,7 +5,7 @@ import {
   APIPayeeEntity,
 } from '@actual-app/core/src/server/api-models';
 import { TransactionEntity, RuleEntity } from '@actual-app/core/src/types/models';
-import { ActualApiServiceI } from './types';
+import { ActualApiServiceI, TransferLinkRequest, TransferLinkResult } from './types';
 import DataDirLock from './utils/data-dir-lock';
 import suppressConsoleLogsAsync from './utils';
 
@@ -176,6 +176,65 @@ class ActualApiService implements ActualApiServiceI {
       return;
     }
     await this.actualApiClient.updateTransaction(id, { notes, category: categoryId });
+  }
+
+  /**
+   * Links two existing transactions as one transfer. Setting the outflow's payee to the
+   * destination account's transfer payee makes Actual create a counterpart there; that
+   * counterpart is then merged into the real imported inflow, which keeps the bank's
+   * imported id and inherits the link. Each step is read back, so a half-done link is
+   * reported instead of silently left behind.
+   */
+  public async linkTransferPair(link: TransferLinkRequest): Promise<TransferLinkResult> {
+    if (this.isDryRun) {
+      console.log(`DRY RUN: Would link ${link.outflowId} -> ${link.inflowId} as a transfer`);
+      return { linked: false, dryRun: true };
+    }
+
+    const outflowFields: Record<string, unknown> = { payee: link.transferPayeeId };
+    if (link.outflowCategoryId) outflowFields.category = link.outflowCategoryId;
+    await this.actualApiClient.updateTransaction(link.outflowId, outflowFields);
+
+    const outflowAfter = await this.getTransactionById(link.outflowId);
+    const counterpartId = outflowAfter?.transfer_id;
+    if (!counterpartId) {
+      throw new Error(`Linking ${link.outflowId}: Actual created no counterpart`);
+    }
+
+    if (counterpartId !== link.inflowId) {
+      const keptId = await this.actualApiClient.mergeTransactions([counterpartId, link.inflowId]);
+      if (keptId !== link.inflowId) {
+        throw new Error(
+          `Linking ${link.outflowId}: merge kept ${String(keptId)} instead of the imported ${link.inflowId}`,
+        );
+      }
+    }
+
+    if (link.inflowCategoryId) {
+      await this.actualApiClient.updateTransaction(link.inflowId, {
+        category: link.inflowCategoryId,
+      });
+    }
+
+    const [outflow, inflow] = await Promise.all([
+      this.getTransactionById(link.outflowId),
+      this.getTransactionById(link.inflowId),
+    ]);
+    if (outflow?.transfer_id !== link.inflowId || inflow?.transfer_id !== link.outflowId) {
+      throw new Error(
+        `Linking ${link.outflowId} <-> ${link.inflowId}: the two sides don't point at each other `
+        + `(outflow -> ${String(outflow?.transfer_id)}, inflow -> ${String(inflow?.transfer_id)})`,
+      );
+    }
+    return { linked: true, dryRun: false };
+  }
+
+  private async getTransactionById(id: string): Promise<TransactionEntity | undefined> {
+    const { q, aqlQuery } = this.actualApiClient;
+    const result = await aqlQuery(
+      q('transactions').filter({ id }).select(['id', 'transfer_id', 'category', 'account', 'amount']),
+    ) as { data?: TransactionEntity[] };
+    return result?.data?.[0];
   }
 
   public async runBankSync(): Promise<void> {

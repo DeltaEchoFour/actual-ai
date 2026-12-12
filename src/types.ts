@@ -22,6 +22,20 @@ export interface LlmModelFactoryI {
   getModelProvider(): string;
 }
 
+export interface TransferLinkRequest {
+  outflowId: string;
+  inflowId: string;
+  /** The destination account's transfer payee, set on the outflow. */
+  transferPayeeId: string;
+  outflowCategoryId: string | null;
+  inflowCategoryId: string | null;
+}
+
+export interface TransferLinkResult {
+  linked: boolean;
+  dryRun: boolean;
+}
+
 export interface ActualApiServiceI {
   initializeApi(): Promise<void>;
 
@@ -50,6 +64,8 @@ export interface ActualApiServiceI {
   ): Promise<void>
 
   runBankSync(): Promise<void>
+
+  linkTransferPair(link: TransferLinkRequest): Promise<TransferLinkResult>
 
   createCategory(name: string, groupId: string): Promise<string>
 

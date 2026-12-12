@@ -251,6 +251,29 @@ This feature is particularly useful when you have transactions that don't fit yo
 
 When the feature is off, a transaction the LLM wants a new category for gets the not-guessed tag (`#actual-ai-miss`), like any other transaction it can't classify, so it isn't sent to the LLM again on every run. Enable `rerunMissedTransactions` to retry those.
 
+The note also records what the LLM would have created, for example `#actual-ai-miss suggest: Bills › Streaming`, so you can decide whether to add the category yourself. Nothing is created.
+
+## Linking Transfers
+
+Banks describe a transfer between your own accounts as two unrelated rows, one in each account. With the `linkTransfers` feature on, each run (after the optional bank sync, before classification) looks for those pairs and links them as a single Actual transfer, keeping both imported rows.
+
+Which rows are pairs is decided only by rules you write in a JSON file (`TRANSFER_RULES_FILE`, default `/config/transfer-rules.json`). The LLM is not involved. A rule says:
+
+- `outflow` / `inflow`: optional `accounts` (names) and a case-insensitive `pattern` tested against the bank's payee text plus notes. A named group `to` in the outflow pattern, or `from` in the inflow pattern, captures an account code.
+- `codes`: maps those codes to Actual account names.
+- `maxDays`: how far apart the two dates may be (default 3, at most 14).
+- `categoryByAccount`: a category to set when the other side is an off-budget account (a loan payment, say).
+
+A pair is linked only when the amounts are exactly opposite, both rows are unlinked, unreconciled and in open accounts, and no other row could just as well be the match. Anything ambiguous is skipped and logged. See `config/transfer-rules.example.json`.
+
+| Variable | Default | |
+|---|---|---|
+| `TRANSFER_RULES_FILE` | `/config/transfer-rules.json` | Rules file, reread every run |
+| `TRANSFER_LOOKBACK_DAYS` | `30` | Only outflows this recent are considered |
+| `TRANSFER_MAX_LINKS_PER_RUN` | `50` | Safety limit |
+
+With `dryRun` on, the pairs are logged and nothing changes. To preview or apply once by hand: `npm run link-transfers` (preview) or `npm run link-transfers -- --apply [--days 90]`.
+
 ## Tools Integration
 
 The system supports various tools that can be enabled to enhance the LLM's capabilities:

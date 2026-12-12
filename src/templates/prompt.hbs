@@ -43,6 +43,11 @@ IMPORTANT: You MUST respond with ONLY a valid JSON object using this structure:
   }
 }
 
+Choosing between "existing" and "new":
+* Strongly prefer an existing category. Pick the closest existing category whenever one could reasonably hold this transaction, even if it is broader than ideal.
+* Use "new" ONLY when no existing category could reasonably hold it. A new category is a suggestion for a person to review, not something you should reach for when unsure.
+* Never suggest a new category that overlaps or rewords an existing one (for example "Coffee Shops" when "Dining Out" exists).
+
 If a rule renders as "→ leave uncategorized", that rule explicitly tells you NOT to assign a category. Match it with type "rule" and the ruleName, and OMIT categoryId — do not invent one and do not fall back to "new".
 
 DO NOT output any text before or after the JSON. Your entire response must be a valid, parsable JSON object.

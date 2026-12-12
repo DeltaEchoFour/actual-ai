@@ -5,7 +5,7 @@ import {
   APIPayeeEntity,
 } from '@actual-app/core/src/server/api-models';
 import { RuleEntity, TransactionEntity } from '@actual-app/core/src/types/models';
-import { ActualApiServiceI } from '../../src/types';
+import { ActualApiServiceI, TransferLinkRequest, TransferLinkResult } from '../../src/types';
 
 export default class InMemoryActualApiService implements ActualApiServiceI {
   private categoryGroups: APICategoryGroupEntity[] = [];
@@ -108,6 +108,23 @@ export default class InMemoryActualApiService implements ActualApiServiceI {
       transaction.category = categoryId;
       resolve();
     });
+  }
+
+  async linkTransferPair(link: TransferLinkRequest): Promise<TransferLinkResult> {
+    if (this.isDryRun) {
+      return Promise.resolve({ linked: false, dryRun: true });
+    }
+    const outflow = this.transactions.find((t) => t.id === link.outflowId);
+    const inflow = this.transactions.find((t) => t.id === link.inflowId);
+    if (!outflow || !inflow) {
+      throw new Error(`Transfer pair ${link.outflowId}/${link.inflowId} not found`);
+    }
+    outflow.transfer_id = inflow.id;
+    inflow.transfer_id = outflow.id;
+    outflow.payee = link.transferPayeeId;
+    outflow.category = link.outflowCategoryId ?? undefined;
+    inflow.category = link.inflowCategoryId ?? undefined;
+    return Promise.resolve({ linked: true, dryRun: false });
   }
 
   async runBankSync(): Promise<void> {

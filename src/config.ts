@@ -52,6 +52,13 @@ export const googleApiKey = process.env.GOOGLE_GENERATIVE_AI_API_KEY ?? '';
 export const ollamaBaseURL = process.env.OLLAMA_BASE_URL ?? 'http://localhost:11434/api';
 export const ollamaModel = process.env.OLLAMA_MODEL ?? 'llama3.1';
 export const dataDir = '/tmp/actual-ai/';
+export const transferRulesFile = process.env.TRANSFER_RULES_FILE ?? '/config/transfer-rules.json';
+const parsedLookback = Number(process.env.TRANSFER_LOOKBACK_DAYS ?? '30');
+export const transferLookbackDays = Number.isInteger(parsedLookback) && parsedLookback > 0
+  ? parsedLookback : 30;
+const parsedMaxLinks = Number(process.env.TRANSFER_MAX_LINKS_PER_RUN ?? '50');
+export const transferMaxLinksPerRun = Number.isInteger(parsedMaxLinks) && parsedMaxLinks > 0
+  ? parsedMaxLinks : 50;
 export const promptTemplate = process.env.PROMPT_TEMPLATE ?? defaultPromptTemplate;
 export const notGuessedTag = process.env.NOT_GUESSED_TAG ?? '#actual-ai-miss';
 export const guessedTag = process.env.GUESSED_TAG ?? '#actual-ai';
@@ -136,6 +143,12 @@ function registerStandardFeatures() {
     enabled: enabledFeatures.includes('syncAccountsBeforeClassify') || process.env.SYNC_ACCOUNTS_BEFORE_CLASSIFY === 'true',
     defaultValue: false,
     description: 'Sync accounts before running classification',
+  };
+
+  features.linkTransfers = {
+    enabled: enabledFeatures.includes('linkTransfers'),
+    defaultValue: false,
+    description: 'Link internal transfers using the rules in TRANSFER_RULES_FILE before classifying',
   };
 
   features.disableRateLimiter = {

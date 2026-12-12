@@ -576,9 +576,43 @@ describe('ActualAiService', () => {
     // Assert: the first run marks it, so the second run does not ask the model again
     const updatedTransactions = await inMemoryApiService.getTransactions();
     expect(updatedTransactions[0].category).toBe(undefined);
-    expect(updatedTransactions[0].notes).toBe('Payment for new service #actual-ai-miss');
+    // The model's idea is kept in the note for a person to review; nothing is created.
+    expect(updatedTransactions[0].notes).toBe('Payment for new service #actual-ai-miss suggest: Tech Expenses › Digital Services');
     expect(askSpy).toHaveBeenCalledTimes(1);
     expect(createCategorySpy).not.toHaveBeenCalled();
+  });
+
+  it('links transfers before classifying when linkTransfers is on', async () => {
+    const order: string[] = [];
+    mockIsFeatureEnabled.mockImplementation((feature: string) => {
+      if (feature === 'linkTransfers') return true;
+      return originalIsFeatureEnabled(feature);
+    });
+    jest.spyOn(transactionService, 'processTransactions').mockImplementation(async () => {
+      order.push('classify');
+    });
+
+    sut = new ActualAiService(transactionService, inMemoryApiService, () => ({
+      run: async () => { order.push('link'); },
+    }));
+    await sut.classify();
+
+    expect(order).toEqual(['link', 'classify']);
+  });
+
+  it('still classifies when the transfer linker fails', async () => {
+    mockIsFeatureEnabled.mockImplementation((feature: string) => {
+      if (feature === 'linkTransfers') return true;
+      return originalIsFeatureEnabled(feature);
+    });
+    const classifySpy = jest.spyOn(transactionService, 'processTransactions').mockResolvedValue();
+
+    sut = new ActualAiService(transactionService, inMemoryApiService, () => {
+      throw new Error('bad rules file');
+    });
+    await sut.classify();
+
+    expect(classifySpy).toHaveBeenCalledTimes(1);
   });
 
   describe('dry run mode', () => {

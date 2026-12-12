@@ -46,6 +46,9 @@ import {
   serverURL,
   sessionToken,
   tokensPerMinuteOverride,
+  transferLookbackDays,
+  transferMaxLinksPerRun,
+  transferRulesFile,
   uberllmApiKey,
   uberllmBaseURL,
   uberllmEnableToolCalling,
@@ -69,6 +72,8 @@ import BatchTransactionProcessor from './transaction/batch-transaction-processor
 import TransactionProcessor from './transaction/transaction-processor';
 import TransactionFilterer from './transaction/transaction-filterer';
 import RateLimiter from './utils/rate-limiter';
+import TransferLinker from './transfer/transfer-linker';
+import { loadTransferRulesFile } from './transfer/transfer-rules';
 
 // Create tool service if API key is available and tools are enabled
 export function createToolService(): ToolService | undefined {
@@ -186,6 +191,12 @@ const transactionService = new TransactionService(
 const actualAi = new ActualAiService(
   transactionService,
   actualApiService,
+  // Rules are read at the start of each run, so edits take effect without a restart.
+  () => new TransferLinker(actualApiService, loadTransferRulesFile(transferRulesFile), {
+    lookbackDays: transferLookbackDays,
+    maxLinksPerRun: transferMaxLinksPerRun,
+    preview: false,
+  }),
 );
 
 export default actualAi;
