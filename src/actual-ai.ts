@@ -5,7 +5,7 @@ import { formatError } from './utils/error-utils';
 import { isFeatureEnabled } from './config';
 
 export interface TransferLinkerRunnerI {
-  run(): Promise<unknown>;
+  run(): Promise<{ transferLikeIds?: string[] } | undefined>;
 }
 
 class ActualAiService implements ActualAiServiceI {
@@ -45,16 +45,18 @@ class ActualAiService implements ActualAiServiceI {
 
       // Link transfers before classifying, so a transfer is never sent to the model
       // as if it were spending. A broken rules file stops linking, not classifying.
+      let excludeIds: Set<string> | undefined;
       if (isFeatureEnabled('linkTransfers') && this.createTransferLinker) {
         try {
-          await this.createTransferLinker().run();
+          const report = await this.createTransferLinker().run();
+          excludeIds = new Set(report?.transferLikeIds ?? []);
         } catch (error) {
           console.error('Transfer linking failed, continuing with classification:', formatError(error));
         }
       }
 
       try {
-        await this.transactionService.processTransactions();
+        await this.transactionService.processTransactions({ excludeIds });
       } catch (error) {
         if (this.isRateLimitError(error)) {
           console.error('Rate limit reached during transaction processing. Consider:');

@@ -3,6 +3,7 @@ import type {
 } from '@actual-app/core/src/types/models';
 import type {
   ActualApiServiceI,
+  ProcessTransactionsOptions,
   TransactionServiceI,
 } from './types';
 import { isFeatureEnabled } from './config';
@@ -35,7 +36,7 @@ class TransactionService implements TransactionServiceI {
     this.isDryRun = isDryRun;
   }
 
-  async processTransactions(): Promise<void> {
+  async processTransactions(options: ProcessTransactionsOptions = {}): Promise<void> {
     if (this.isDryRun) {
       console.log('=== DRY RUN MODE ===');
       console.log('No changes will be made to transactions or categories');
@@ -56,6 +57,7 @@ class TransactionService implements TransactionServiceI {
     const uncategorizedTransactions = this.transactionFilterer.filterUncategorized(
       transactions,
       accounts,
+      options.excludeIds,
     );
 
     if (uncategorizedTransactions.length === 0) {

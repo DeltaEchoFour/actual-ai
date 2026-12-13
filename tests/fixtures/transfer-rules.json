@@ -3,7 +3,12 @@
     {
       "name": "DCU transfer between shares",
       "outflow": {
-        "accounts": ["DCU Savings (1234)", "DCU Checking 4", "DCU Checking 5 (0005)", "DCU Checking 9"],
+        "accounts": [
+          "DCU Savings (1234)",
+          "DCU Checking 4",
+          "DCU Checking 5 (0005)",
+          "DCU Checking 9"
+        ],
         "pattern": "TRANSFER TO MBR \\*+1234 ACCT 0*(?<to>\\d+)"
       },
       "inflow": {
@@ -20,7 +25,12 @@
     {
       "name": "DCU loan payment (Visa, Van, Bolt)",
       "outflow": {
-        "accounts": ["DCU Savings (1234)", "DCU Checking 4", "DCU Checking 5 (0005)", "DCU Checking 9"],
+        "accounts": [
+          "DCU Savings (1234)",
+          "DCU Checking 4",
+          "DCU Checking 5 (0005)",
+          "DCU Checking 9"
+        ],
         "pattern": "TRANSFER - \\*+1234-0*(?<to>14[168]), AMOUNT:-[\\d.,]+,? LOAN PAYMENT"
       },
       "inflow": {
@@ -44,7 +54,9 @@
     {
       "name": "DCU overdraft sweep from savings",
       "outflow": {
-        "accounts": ["DCU Savings (1234)"],
+        "accounts": [
+          "DCU Savings (1234)"
+        ],
         "pattern": "TRANSFER - \\*+1234-0*(?<to>\\d+), AMOUNT:-[\\d.,]+,? WITHDRAWAL-OVERDRAFT"
       },
       "inflow": {
@@ -61,7 +73,9 @@
     {
       "name": "DCU Visa cash advance to checking",
       "outflow": {
-        "accounts": ["DCU Visa (1059)"],
+        "accounts": [
+          "DCU Visa (1059)"
+        ],
         "pattern": "LOAN ADVANCE-SHARE TRANS TO: \\*+1234-0*(?<to>\\d+)"
       },
       "inflow": {
@@ -79,7 +93,11 @@
     {
       "name": "Partners transfer between shares",
       "outflow": {
-        "accounts": ["Partners Savings", "Partners Money Market", "Partners Checking (2644)"],
+        "accounts": [
+          "Partners Savings",
+          "Partners Money Market",
+          "Partners Checking (2644)"
+        ],
         "pattern": "To Share 0*(?<to>\\d+)"
       },
       "inflow": {
@@ -95,11 +113,17 @@
     {
       "name": "Partners personal loan payment",
       "outflow": {
-        "accounts": ["Partners Savings", "Partners Money Market", "Partners Checking (2644)"],
-        "pattern": "To Loan 0*(?<to>\\d+)"
+        "accounts": [
+          "Partners Savings",
+          "Partners Money Market",
+          "Partners Checking (2644)"
+        ],
+        "pattern": "To Loan 0*(?<to>\\d{1,4})\\b"
       },
       "inflow": {
-        "accounts": ["Partners Personal Loan"],
+        "accounts": [
+          "Partners Personal Loan"
+        ],
         "pattern": "From Share 0*(?<from>\\d+)"
       },
       "codes": {
@@ -111,13 +135,40 @@
       "maxDays": 2
     },
     {
+      "name": "Partners credit card payment",
+      "outflow": {
+        "accounts": [
+          "Partners Savings",
+          "Partners Money Market",
+          "Partners Checking (2644)"
+        ],
+        "pattern": "To Loan 411111"
+      },
+      "inflow": {
+        "accounts": [
+          "Partners Credit Card"
+        ],
+        "pattern": "PAYMENT"
+      },
+      "maxDays": 3
+    },
+    {
       "name": "DCU to Partners ACH",
       "outflow": {
-        "accounts": ["DCU Savings (1234)", "DCU Checking 4", "DCU Checking 5 (0005)", "DCU Checking 9"],
+        "accounts": [
+          "DCU Savings (1234)",
+          "DCU Checking 4",
+          "DCU Checking 5 (0005)",
+          "DCU Checking 9"
+        ],
         "pattern": "ELECTRONIC WITHDRAWAL.*PARTNERS FCU"
       },
       "inflow": {
-        "accounts": ["Partners Savings", "Partners Checking (2644)", "Partners Money Market"],
+        "accounts": [
+          "Partners Savings",
+          "Partners Checking (2644)",
+          "Partners Money Market"
+        ],
         "pattern": "ACH ORIGIN.*DIGITAL FEDERAL"
       },
       "maxDays": 4
@@ -125,11 +176,20 @@
     {
       "name": "Partners to DCU ACH",
       "outflow": {
-        "accounts": ["Partners Savings", "Partners Checking (2644)", "Partners Money Market"],
+        "accounts": [
+          "Partners Savings",
+          "Partners Checking (2644)",
+          "Partners Money Market"
+        ],
         "pattern": "ACH ORIGIN.*DIGITAL FEDERAL|Origin Co Digital Federal"
       },
       "inflow": {
-        "accounts": ["DCU Savings (1234)", "DCU Checking 4", "DCU Checking 5 (0005)", "DCU Checking 9"],
+        "accounts": [
+          "DCU Savings (1234)",
+          "DCU Checking 4",
+          "DCU Checking 5 (0005)",
+          "DCU Checking 9"
+        ],
         "pattern": "ELECTRONIC DEPOSIT.*PARTNERS FCU|PARTNERS FCU.*ACH ORIGIN|Partners FCU Origin"
       },
       "maxDays": 4
@@ -137,11 +197,15 @@
     {
       "name": "Partners debit card paying the DCU Visa",
       "outflow": {
-        "accounts": ["Partners Checking (2644)"],
+        "accounts": [
+          "Partners Checking (2644)"
+        ],
         "pattern": "Digital FCU.*Jane Doe"
       },
       "inflow": {
-        "accounts": ["DCU Visa (1059)"]
+        "accounts": [
+          "DCU Visa (1059)"
+        ]
       },
       "maxDays": 4
     }

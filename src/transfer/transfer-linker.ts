@@ -1,6 +1,6 @@
 import { ActualApiServiceI } from '../types';
 import { formatError } from '../utils/error-utils';
-import { findTransferMatches, TransferMatch } from './transfer-matcher';
+import { findTransferLikeIds, findTransferMatches, TransferMatch } from './transfer-matcher';
 import { resolveTransferRules, TransferRulesFile } from './transfer-rules';
 
 export interface TransferLinkerOptions {
@@ -19,6 +19,8 @@ export interface TransferLinkerReport {
   wouldLink: TransferMatch[];
   failed: { match: TransferMatch; error: string }[];
   skipped: number;
+  /** Unlinked transactions that look like transfers; the classifier leaves them alone. */
+  transferLikeIds: string[];
 }
 
 function isoDaysAgo(today: string, days: number): string {
@@ -79,6 +81,7 @@ export default class TransferLinker {
       wouldLink: [],
       failed: [],
       skipped: skipped.filter((s) => s.outflow.date >= since).length,
+      transferLikeIds: [],
     };
     console.log(`Transfer linker: ${matches.length} pair(s) found since ${since}`);
 
@@ -123,6 +126,14 @@ export default class TransferLinker {
 
     if (matches.length > this.options.maxLinksPerRun) {
       console.log(`Transfer linker: stopped at ${this.options.maxLinksPerRun} links; the rest wait for the next run`);
+    }
+    // Anything still unlinked (older than the lookback, ambiguous, preview or dry run)
+    // that matches a rule is a transfer waiting for a person or a later run.
+    const linkedIds = new Set(report.linked.flatMap((m) => [m.outflow.id, m.inflow.id]));
+    report.transferLikeIds = [...findTransferLikeIds(transactions, rules)]
+      .filter((id) => !linkedIds.has(id));
+    if (report.transferLikeIds.length > 0) {
+      console.log(`Transfer linker: ${report.transferLikeIds.length} unlinked transaction(s) look like transfers and will not be categorized`);
     }
     return report;
   }

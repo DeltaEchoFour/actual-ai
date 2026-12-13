@@ -38,7 +38,7 @@ async function main() {
       ['DCU Savings (1234)', false], ['DCU Checking 4', false], ['DCU Checking 5 (0005)', false],
       ['DCU Checking 9', false], ['DCU Visa (1059)', false], ['Van Loan (8146)', true],
       ['Bolt Loan (8148)', true], ['Partners Checking (2644)', false], ['Partners Savings', false],
-      ['Partners Money Market', false], ['Partners Personal Loan', false],
+      ['Partners Money Market', false], ['Partners Personal Loan', false], ['Partners Credit Card', false],
     ];
     // eslint-disable-next-line no-restricted-syntax
     for (const [name, offbudget] of names) {

@@ -1,7 +1,9 @@
 import path from 'path';
 import { APIAccountEntity, APIPayeeEntity } from '@actual-app/core/src/server/api-models';
 import { TransactionEntity } from '@actual-app/core/src/types/models';
-import { findTransferMatches } from '../src/transfer/transfer-matcher';
+import { findTransferLikeIds, findTransferMatches } from '../src/transfer/transfer-matcher';
+import TransactionFilterer from '../src/transaction/transaction-filterer';
+import TagService from '../src/transaction/tag-service';
 import { loadTransferRulesFile, resolveTransferRules } from '../src/transfer/transfer-rules';
 import TransferLinker from '../src/transfer/transfer-linker';
 import InMemoryActualApiService from './test-doubles/in-memory-actual-api-service';
@@ -59,7 +61,7 @@ function pairs(transactions: TransactionEntity[]) {
 
 describe('transfer rules file', () => {
   it('resolves every account and category name in the shipped rules', () => {
-    expect(rules).toHaveLength(9);
+    expect(rules).toHaveLength(10);
   });
 
   it('refuses a rule that names an account the budget does not have', () => {
@@ -159,6 +161,39 @@ describe('wording from SimpleFIN (notes)', () => {
   });
 });
 
+describe('Partners credit card payments', () => {
+  it('pairs a To Loan card payment with the card account and not the personal loan', () => {
+    const out = tx('Partners Checking (2644)', '2026-11-27', -22800, 'To Loan', 'To Loan 411111############0000');
+    const inn = tx('Partners Credit Card', '2026-11-27', 22800, 'Payment in Branch', 'PAYMENT - IN BRANCH      ORLANDO      FL');
+    expect(pairs([out, inn])).toEqual([[out.id, inn.id, 'Partners credit card payment']]);
+  });
+
+  it('still pairs the personal loan by its short code', () => {
+    const out = tx('Partners Checking (2644)', '2026-12-04', -41813, 'Transfer to Loan', 'To Loan 0300');
+    const inn = tx('Partners Personal Loan', '2026-12-04', 41813, 'Transfer from Account 0002', 'From Share 0002');
+    expect(pairs([out, inn])).toEqual([[out.id, inn.id, 'Partners personal loan payment']]);
+  });
+});
+
+describe('transfers the classifier must skip', () => {
+  it('flags rule-matching rows, linked or not, and nothing else', () => {
+    const out = tx('Partners Money Market', '2026-10-01', -5000, 'Funds Transfer', 'To Share 0002 Funds Transfer via Mobile');
+    const inn = tx('Partners Checking (2644)', '2026-10-01', 5000, 'Transfer from Account 0001', 'From Share 0001 Funds Transfer via Mobile');
+    const coffee = tx('Partners Checking (2644)', '2026-10-01', -500, 'Dunkin', 'DUNKIN 353806');
+    const visaIn = tx('DCU Visa (1059)', '2026-10-02', 2000, 'PAYMENT THANK YOU');
+    const flagged = [...findTransferLikeIds([out, inn, coffee, visaIn], rules)].sort();
+    expect(flagged).toEqual([out.id, inn.id].sort());
+  });
+
+  it('drops excluded ids before classification', () => {
+    const keep = tx('Partners Checking (2644)', '2026-10-01', -500, 'Dunkin');
+    const drop = tx('Partners Checking (2644)', '2026-10-01', 5000, 'Transfer from Account 0001');
+    const filterer = new TransactionFilterer(new TagService('#actual-ai-miss', '#actual-ai'));
+    const left = filterer.filterUncategorized([keep, drop], accounts, new Set([drop.id]));
+    expect(left.map((t) => t.id)).toEqual([keep.id]);
+  });
+});
+
 describe('when to leave a transaction alone', () => {
   it('skips when the other side has not arrived yet', () => {
     const out = tx('DCU Savings (1234)', '2026-12-10', -10000, 'TRANSFER TO MBR ***1234 ACCT 4 ONE TIME TRANSFER TO FREE CHECKING');
@@ -226,6 +261,8 @@ describe('TransferLinker', () => {
     expect(vanOut.payee).toBe('payee:Van Loan (8146)');
     expect(vanOut.category).toBe('cat:van');
     expect(oldOut.transfer_id).toBeUndefined();
+    // The old pair is outside the lookback: left unlinked, but kept away from the model.
+    expect(report.transferLikeIds.sort()).toEqual([oldOut.id, oldIn.id].sort());
   });
 
   it('changes nothing in preview or dry run', async () => {

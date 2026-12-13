@@ -588,16 +588,32 @@ describe('ActualAiService', () => {
       if (feature === 'linkTransfers') return true;
       return originalIsFeatureEnabled(feature);
     });
-    jest.spyOn(transactionService, 'processTransactions').mockImplementation(async () => {
+    jest.spyOn(transactionService, 'processTransactions').mockImplementation(() => {
       order.push('classify');
+      return Promise.resolve();
     });
 
     sut = new ActualAiService(transactionService, inMemoryApiService, () => ({
-      run: async () => { order.push('link'); },
+      run: () => { order.push('link'); return Promise.resolve({ transferLikeIds: [] }); },
     }));
     await sut.classify();
 
     expect(order).toEqual(['link', 'classify']);
+  });
+
+  it('passes unlinked transfers to the classifier as excluded', async () => {
+    mockIsFeatureEnabled.mockImplementation((feature: string) => {
+      if (feature === 'linkTransfers') return true;
+      return originalIsFeatureEnabled(feature);
+    });
+    const classifySpy = jest.spyOn(transactionService, 'processTransactions').mockResolvedValue();
+
+    sut = new ActualAiService(transactionService, inMemoryApiService, () => ({
+      run: () => Promise.resolve({ transferLikeIds: ['t-1', 't-2'] }),
+    }));
+    await sut.classify();
+
+    expect(classifySpy).toHaveBeenCalledWith({ excludeIds: new Set(['t-1', 't-2']) });
   });
 
   it('still classifies when the transfer linker fails', async () => {

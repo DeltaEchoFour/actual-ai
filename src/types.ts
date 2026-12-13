@@ -74,8 +74,13 @@ export interface ActualApiServiceI {
   updateCategoryGroup(id: string, name: string): Promise<void>
 }
 
+export interface ProcessTransactionsOptions {
+  /** Transactions to leave alone this run (for example transfers not yet linked). */
+  excludeIds?: ReadonlySet<string>;
+}
+
 export interface TransactionServiceI {
-  processTransactions(): Promise<void>;
+  processTransactions(options?: ProcessTransactionsOptions): Promise<void>;
 }
 
 export interface ActualAiServiceI {

@@ -43,6 +43,27 @@ function describeSuggestion(newCategory: unknown): string {
   return group ? `${group} › ${category}` : category;
 }
 
+const NETWORK_CODES = new Set(['ECONNREFUSED', 'ECONNRESET', 'EHOSTUNREACH', 'ENETUNREACH', 'ETIMEDOUT', 'EAI_AGAIN', 'ENOTFOUND']);
+
+/**
+ * True when the model could not be reached or asked us to slow down, as opposed to
+ * answering badly. Such a transaction is left as it is so the next run retries it,
+ * rather than being tagged as a miss and skipped from then on.
+ */
+export function isTransientLlmError(error: unknown, depth = 0): boolean {
+  if (!error || typeof error !== 'object' || depth > 4) return false;
+  const e = error as {
+    name?: string; message?: string; code?: string; isRetryable?: boolean;
+    statusCode?: number; lastError?: unknown; cause?: unknown; errors?: unknown[];
+  };
+  if (e.code && NETWORK_CODES.has(e.code)) return true;
+  if (e.name === 'AI_RetryError' || e.isRetryable === true) return true;
+  if (typeof e.statusCode === 'number' && (e.statusCode === 429 || e.statusCode >= 500)) return true;
+  if (typeof e.message === 'string' && /rate limit|Cannot connect to API|timed? ?out/i.test(e.message)) return true;
+  return [e.lastError, e.cause, ...(Array.isArray(e.errors) ? e.errors : [])]
+    .some((inner) => isTransientLlmError(inner, depth + 1));
+}
+
 class TransactionProcessor {
   private readonly actualApiService: ActualApiServiceI;
 
@@ -119,6 +140,11 @@ class TransactionProcessor {
         this.tagService.addNotGuessedTag(transaction.notes ?? ''),
       );
     } catch (error) {
+      if (isTransientLlmError(error)) {
+        const message = error instanceof Error ? error.message : String(error);
+        console.error(`Could not reach the model for transaction ${transaction.id}; leaving it for the next run: ${message}`);
+        return;
+      }
       console.error(`Error processing transaction ${transaction.id}:`, error);
       await this.actualApiService.updateTransactionNotes(
         transaction.id,

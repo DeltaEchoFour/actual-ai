@@ -154,3 +154,30 @@ export function findTransferMatches(
 
   return { matches, skipped };
 }
+
+/**
+ * Ids of unlinked transactions whose bank wording matches a transfer rule, on the
+ * side the rule describes. These are transfers between your own accounts, linked or
+ * not yet linked, so they must never be sent to the model as spending or income.
+ * An inflow side without a pattern marks nothing, since it would match every
+ * deposit in that account.
+ */
+export function findTransferLikeIds(
+  transactions: TransactionEntity[],
+  rules: TransferRule[],
+): Set<string> {
+  const ids = new Set<string>();
+  transactions
+    .filter((t) => !t.transfer_id && !t.tombstone && !!t.account)
+    .forEach((t) => {
+      const text = bankText(t);
+      const hit = rules.some((rule) => {
+        const sides = t.amount < 0 ? [rule.outflow] : [rule.inflow];
+        return sides.some((side) => !!side.pattern
+          && (!side.accountIds || side.accountIds.has(t.account))
+          && side.pattern.test(text));
+      });
+      if (hit) ids.add(t.id);
+    });
+  return ids;
+}

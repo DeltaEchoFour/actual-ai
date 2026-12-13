@@ -27,6 +27,7 @@ class TransactionFilterer {
   public filterUncategorized(
     transactions: TransactionEntity[],
     accounts: APIAccountEntity[],
+    excludeIds?: ReadonlySet<string>,
   ): TransactionEntity[] {
     console.log(`All transactions count: ${transactions.length}`);
     console.log(`All accounts: ${accounts.length}`);
@@ -80,6 +81,14 @@ class TransactionFilterer {
       (transaction) => !accountsToSkip.includes(transaction.account),
       'Account is not budget',
     );
+
+    if (excludeIds && excludeIds.size > 0) {
+      filteredTransactions = this.applyFilter(
+        filteredTransactions,
+        (transaction) => !excludeIds.has(transaction.id),
+        'Looks like a transfer between your accounts (transfer rules)',
+      );
+    }
 
     console.log(`Found ${filteredTransactions.length} uncategorized transactions`);
 
