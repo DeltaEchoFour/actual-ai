@@ -1,3 +1,4 @@
+import './src/utils/http-dispatcher';
 import cron from 'node-cron';
 import { cronSchedule, isFeatureEnabled } from './src/config';
 import actualAi from './src/container';

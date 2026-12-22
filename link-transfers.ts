@@ -1,3 +1,4 @@
+import './src/utils/http-dispatcher';
 /* eslint-disable no-console */
 // Runs only the transfer linker against your budget.
 //   npm run link-transfers            preview: lists what would be linked, changes nothing
