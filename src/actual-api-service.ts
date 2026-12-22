@@ -8,6 +8,7 @@ import { TransactionEntity, RuleEntity } from '@actual-app/core/src/types/models
 import { ActualApiServiceI, TransferLinkRequest, TransferLinkResult } from './types';
 import DataDirLock from './utils/data-dir-lock';
 import suppressConsoleLogsAsync from './utils';
+import { formatError } from './utils/error-utils';
 
 class ActualApiService implements ActualApiServiceI {
   private actualApiClient: typeof import('@actual-app/api');
@@ -107,8 +108,36 @@ class ActualApiService implements ActualApiServiceI {
     }
   }
 
+  /**
+   * Sends every local change to the server before the budget is closed.
+   *
+   * The API runs one sync at a time, and a sync requested while another is running only joins
+   * it. The running one collected its changes before our last edits, so on a slow disk (where it
+   * is still saving its state) those edits were never sent, and nothing was logged. The first
+   * call here waits out a running sync; the second is then certain to include every edit.
+   */
+  private async syncPendingChanges(): Promise<void> {
+    const attempts = 3;
+    for (let attempt = 1; attempt <= attempts; attempt += 1) {
+      try {
+        // eslint-disable-next-line no-await-in-loop
+        await this.actualApiClient.sync();
+        // eslint-disable-next-line no-await-in-loop
+        await this.actualApiClient.sync();
+        console.log('Final sync complete');
+        return;
+      } catch (error: unknown) {
+        console.error(`Final sync failed (attempt ${attempt}/${attempts}):`, formatError(error));
+      }
+    }
+    console.error('Changes from this run may not have reached the Actual server');
+  }
+
   public async shutdownApi() {
     try {
+      if (!this.isDryRun) {
+        await this.syncPendingChanges();
+      }
       await this.actualApiClient.shutdown();
     } finally {
       this.dataDirLock.release();

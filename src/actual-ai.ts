@@ -26,7 +26,7 @@ class ActualAiService implements ActualAiServiceI {
   }
 
   public async classify() {
-    console.log('Starting classification process (donald-transfers build 4: transfer exclusion, retry on outage, merchant-first prompt, no keep-alive reuse)');
+    console.log('Starting classification process (donald-transfers build 5: transfer exclusion, retry on outage, merchant-first prompt, no keep-alive reuse, final sync)');
     let isBudgetOpen = false;
     try {
       await this.actualApiService.initializeApi();
